@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Visage",
+    "slug": "visage",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": false,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0A0A"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.visage.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Visage uses your camera to capture photos for AI visualization.",
+        "NSPhotoLibraryUsageDescription": "Visage accesses your photo library to select photos for AI visualization.",
+        "NSPhotoLibraryAddUsageDescription": "Visage saves your results to your photo library."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0A0A0A"
+      },
+      "package": "com.visage.app"
+    },
+    "plugins": [
+      "expo-image-picker",
+      "expo-media-library"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "visage-app"
+      }
+    }
+  }
+}
