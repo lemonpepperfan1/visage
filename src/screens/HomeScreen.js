@@ -16,239 +16,110 @@ import RenderCounter from '../components/RenderCounter';
 const { width, height } = Dimensions.get('window');
 
 export default function HomeScreen({ navigation }) {
-  const logoOpacity = useRef(new Animated.Value(0)).current;
-  const logoTranslateY = useRef(new Animated.Value(-20)).current;
-  const taglineOpacity = useRef(new Animated.Value(0)).current;
-  const taglineTranslateY = useRef(new Animated.Value(20)).current;
-  const ctaOpacity = useRef(new Animated.Value(0)).current;
-  const ctaTranslateY = useRef(new Animated.Value(30)).current;
-  const glowScale = useRef(new Animated.Value(0.8)).current;
-  const glowOpacity = useRef(new Animated.Value(0)).current;
-  const subtitleOpacity = useRef(new Animated.Value(0)).current;
-  const counterOpacity = useRef(new Animated.Value(0)).current;
+  const logoAnim = useRef(new Animated.Value(0)).current;
+  const headlineAnim = useRef(new Animated.Value(0)).current;
+  const subAnim = useRef(new Animated.Value(0)).current;
+  const ctaAnim = useRef(new Animated.Value(0)).current;
+  const orb1Anim = useRef(new Animated.Value(0)).current;
+  const orb2Anim = useRef(new Animated.Value(0)).current;
+  const pillsAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    // Staggered entrance animation
+    // Orbs bloom in first
+    Animated.timing(orb1Anim, { toValue: 1, duration: 1200, useNativeDriver: true }).start();
     Animated.sequence([
       Animated.delay(200),
-      Animated.parallel([
-        Animated.spring(glowScale, {
-          toValue: 1,
-          tension: 20,
-          friction: 7,
-          useNativeDriver: true,
-        }),
-        Animated.timing(glowOpacity, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-      ]),
+      Animated.timing(orb2Anim, { toValue: 1, duration: 1000, useNativeDriver: true }),
     ]).start();
 
-    Animated.sequence([
-      Animated.delay(400),
-      Animated.parallel([
-        Animated.timing(logoOpacity, {
-          toValue: 1,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-        Animated.spring(logoTranslateY, {
-          toValue: 0,
-          tension: 50,
-          friction: 8,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start();
-
-    Animated.sequence([
-      Animated.delay(700),
-      Animated.parallel([
-        Animated.timing(taglineOpacity, {
-          toValue: 1,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.spring(taglineTranslateY, {
-          toValue: 0,
-          tension: 50,
-          friction: 8,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start();
-
-    Animated.sequence([
-      Animated.delay(900),
-      Animated.timing(subtitleOpacity, {
-        toValue: 1,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    Animated.sequence([
-      Animated.delay(1100),
-      Animated.parallel([
-        Animated.timing(ctaOpacity, {
-          toValue: 1,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.spring(ctaTranslateY, {
-          toValue: 0,
-          tension: 50,
-          friction: 8,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start();
-
-    Animated.sequence([
-      Animated.delay(1400),
-      Animated.timing(counterOpacity, {
-        toValue: 1,
-        duration: 500,
-        useNativeDriver: true,
-      }),
-    ]).start();
+    const items = [logoAnim, headlineAnim, subAnim, pillsAnim, ctaAnim];
+    items.forEach((anim, i) => {
+      Animated.sequence([
+        Animated.delay(300 + i * 150),
+        Animated.spring(anim, { toValue: 1, tension: 60, friction: 10, useNativeDriver: true }),
+      ]).start();
+    });
   }, []);
 
-  const handleCTA = () => {
-    navigation.navigate('Procedure');
-  };
-
-  const handleDashboard = () => {
-    navigation.navigate('Dashboard');
-  };
+  const fade = (anim) => ({ opacity: anim });
+  const rise = (anim, dist = 24) => ({
+    opacity: anim,
+    transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [dist, 0] }) }],
+  });
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0A0A0A" />
+      <StatusBar barStyle="light-content" backgroundColor="#000000" />
 
-      {/* Background gradient */}
-      <LinearGradient
-        colors={['#0A0A0A', '#0F0F14', '#0A0A0A']}
-        locations={[0, 0.5, 1]}
-        style={StyleSheet.absoluteFillObject}
-      />
-
-      {/* Radial glow effect */}
-      <Animated.View
-        style={[
-          styles.glowContainer,
-          {
-            opacity: glowOpacity,
-            transform: [{ scale: glowScale }],
-          },
-        ]}
-      >
-        <View style={styles.glowOuter} />
-        <View style={styles.glowInner} />
-      </Animated.View>
+      {/* Background orbs */}
+      <Animated.View style={[styles.orb1, { opacity: orb1Anim }]} />
+      <Animated.View style={[styles.orb2, { opacity: orb2Anim }]} />
 
       <SafeAreaView style={styles.safeArea}>
-        {/* Top bar - Dashboard link */}
-        <Animated.View style={[styles.topBar, { opacity: counterOpacity }]}>
-          <TouchableOpacity onPress={handleDashboard} style={styles.dashboardButton}>
-            <Text style={styles.dashboardText}>My Results</Text>
+        {/* Top nav */}
+        <Animated.View style={[styles.topBar, rise(logoAnim, 10)]}>
+          <Text style={styles.wordmark}>VISAGE</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Dashboard')} style={styles.navBtn}>
+            <Text style={styles.navBtnText}>My Results</Text>
           </TouchableOpacity>
         </Animated.View>
 
-        {/* Main content */}
-        <View style={styles.content}>
-          {/* Logo */}
-          <Animated.View
-            style={[
-              styles.logoContainer,
-              {
-                opacity: logoOpacity,
-                transform: [{ translateY: logoTranslateY }],
-              },
-            ]}
-          >
-            <View style={styles.logoMark}>
-              <LinearGradient
-                colors={[colors.roseGoldLight, colors.roseGold, colors.roseGoldDark]}
-                style={styles.logoGradient}
-              >
-                <Text style={styles.logoIcon}>V</Text>
-              </LinearGradient>
+        {/* Hero content */}
+        <View style={styles.hero}>
+          {/* Badge */}
+          <Animated.View style={[styles.badgeWrap, rise(headlineAnim, 20)]}>
+            <View style={styles.badge}>
+              <View style={styles.badgeDot} />
+              <Text style={styles.badgeText}>AI-Powered Visualization</Text>
             </View>
-            <Text style={styles.logoText}>VISAGE</Text>
           </Animated.View>
 
-          {/* Tagline */}
-          <Animated.View
-            style={[
-              styles.taglineContainer,
-              {
-                opacity: taglineOpacity,
-                transform: [{ translateY: taglineTranslateY }],
-              },
-            ]}
-          >
-            <Text style={styles.tagline}>See Your Best Self</Text>
-            <Text style={styles.taglineSub}>Before You Commit</Text>
+          {/* Headline */}
+          <Animated.View style={rise(headlineAnim, 30)}>
+            <Text style={styles.headline}>See your{'\n'}
+              <Text style={styles.headlineGrad}>
+                glow up
+              </Text>
+              {'\n'}before it happens.
+            </Text>
           </Animated.View>
 
-          {/* Subtitle */}
-          <Animated.Text style={[styles.subtitle, { opacity: subtitleOpacity }]}>
-            AI-powered cosmetic surgery visualization.{'\n'}
-            Explore your transformation in seconds.
+          {/* Gradient headline overlay trick — use two Text layers */}
+          <Animated.Text style={[styles.sub, rise(subAnim, 20)]}>
+            Upload a photo. Pick a procedure.{'\n'}Watch the AI do its thing.
           </Animated.Text>
 
           {/* Feature pills */}
-          <Animated.View style={[styles.pillsRow, { opacity: subtitleOpacity }]}>
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>6 Procedures</Text>
-            </View>
-            <View style={styles.pillDivider} />
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>AI Powered</Text>
-            </View>
-            <View style={styles.pillDivider} />
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>Instant Results</Text>
-            </View>
+          <Animated.View style={[styles.pills, rise(pillsAnim, 16)]}>
+            {['6 Procedures', 'Instant AI', 'No account needed'].map((label, i) => (
+              <View key={i} style={styles.pill}>
+                <Text style={styles.pillText}>{label}</Text>
+              </View>
+            ))}
           </Animated.View>
         </View>
 
-        {/* Bottom section */}
-        <Animated.View
-          style={[
-            styles.bottomSection,
-            {
-              opacity: ctaOpacity,
-              transform: [{ translateY: ctaTranslateY }],
-            },
-          ]}
-        >
-          {/* Render counter */}
-          <Animated.View style={{ opacity: counterOpacity, marginBottom: spacing.lg }}>
-            <RenderCounter />
-          </Animated.View>
+        {/* Bottom CTA */}
+        <Animated.View style={[styles.bottom, rise(ctaAnim, 30)]}>
+          <RenderCounter />
 
-          {/* CTA Button */}
           <TouchableOpacity
-            style={styles.ctaButton}
-            onPress={handleCTA}
-            activeOpacity={0.85}
+            style={styles.ctaOuter}
+            onPress={() => navigation.navigate('Procedure')}
+            activeOpacity={0.9}
           >
             <LinearGradient
-              colors={[colors.roseGoldLight, colors.roseGold, colors.roseGoldDark]}
+              colors={colors.gradientPurplePink}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.ctaGradient}
             >
               <Text style={styles.ctaText}>See Your Results</Text>
-              <Text style={styles.ctaArrow}>→</Text>
+              <Text style={styles.ctaArrow}>↗</Text>
             </LinearGradient>
           </TouchableOpacity>
 
-          <Text style={styles.freeNote}>First 2 visualizations free · No account required</Text>
+          <Text style={styles.freeNote}>First 2 free · No sign-up required</Text>
         </Animated.View>
       </SafeAreaView>
     </View>
@@ -258,167 +129,167 @@ export default function HomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.bg,
   },
   safeArea: {
     flex: 1,
   },
-  glowContainer: {
+
+  // Orbs
+  orb1: {
     position: 'absolute',
-    top: height * 0.15,
-    left: width / 2 - 150,
-    width: 300,
-    height: 300,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 380,
+    height: 380,
+    borderRadius: 190,
+    backgroundColor: 'rgba(139,92,246,0.18)',
+    top: -80,
+    left: -80,
   },
-  glowOuter: {
+  orb2: {
     position: 'absolute',
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: 'rgba(183, 110, 121, 0.06)',
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: 'rgba(236,72,153,0.12)',
+    top: height * 0.25,
+    right: -60,
   },
-  glowInner: {
-    position: 'absolute',
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    backgroundColor: 'rgba(183, 110, 121, 0.1)',
-  },
+
+  // Top bar
   topBar: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
   },
-  dashboardButton: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  dashboardText: {
-    ...typography.bodySmall,
-    color: colors.muted,
-    letterSpacing: 0.3,
-  },
-  content: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
-  },
-  logoContainer: {
-    alignItems: 'center',
-    marginBottom: spacing.xxl,
-  },
-  logoMark: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    marginBottom: spacing.md,
-    ...shadows.glow,
-  },
-  logoGradient: {
-    width: 72,
-    height: 72,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoIcon: {
-    fontSize: 36,
-    fontWeight: '700',
+  wordmark: {
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 5,
     color: colors.white,
-    letterSpacing: -1,
   },
-  logoText: {
+  navBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+    backgroundColor: colors.glass,
+  },
+  navBtnText: {
     fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 8,
-    color: colors.creamMuted,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.6)',
   },
-  taglineContainer: {
-    alignItems: 'center',
-    marginBottom: spacing.lg,
+
+  // Hero
+  hero: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+    justifyContent: 'center',
+    gap: spacing.lg,
   },
-  tagline: {
-    fontSize: 44,
-    fontWeight: '700',
-    color: colors.cream,
-    letterSpacing: -1.5,
-    textAlign: 'center',
-    lineHeight: 50,
-  },
-  taglineSub: {
-    fontSize: 44,
-    fontWeight: '700',
-    color: colors.roseGold,
-    letterSpacing: -1.5,
-    textAlign: 'center',
-    lineHeight: 50,
-  },
-  subtitle: {
-    ...typography.body,
-    textAlign: 'center',
-    color: colors.muted,
-    marginBottom: spacing.xl,
-    lineHeight: 26,
-  },
-  pillsRow: {
+  badgeWrap: {},
+  badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: spacing.xs,
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(139,92,246,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(139,92,246,0.3)',
+  },
+  badgeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.lime,
+  },
+  badgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.purpleLight,
+    letterSpacing: 0.3,
+  },
+  headline: {
+    fontSize: 46,
+    fontWeight: '800',
+    letterSpacing: -1.8,
+    color: colors.white,
+    lineHeight: 52,
+  },
+  headlineGrad: {
+    // React Native doesn't support gradient text natively
+    // Using purple as the standout color
+    color: colors.purpleLight,
+    fontSize: 46,
+    fontWeight: '800',
+    letterSpacing: -1.8,
+  },
+  sub: {
+    fontSize: 16,
+    fontWeight: '400',
+    color: 'rgba(255,255,255,0.5)',
+    lineHeight: 26,
+  },
+  pills: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
   },
   pill: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.glass,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
   },
   pillText: {
     fontSize: 12,
-    fontWeight: '500',
-    color: colors.creamMuted,
-    letterSpacing: 0.3,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.55)',
   },
-  pillDivider: {
-    width: 1,
-    height: 12,
-    backgroundColor: colors.border,
-  },
-  bottomSection: {
-    paddingHorizontal: spacing.xl,
+
+  // Bottom
+  bottom: {
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xl,
+    gap: spacing.md,
     alignItems: 'center',
   },
-  ctaButton: {
+  ctaOuter: {
     width: '100%',
     borderRadius: radius.full,
     overflow: 'hidden',
-    marginBottom: spacing.md,
-    ...shadows.glow,
+    ...shadows.purpleGlow,
   },
   ctaGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.lg + 2,
-    paddingHorizontal: spacing.xxl,
+    paddingVertical: spacing.lg,
     gap: spacing.sm,
   },
   ctaText: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
     color: colors.white,
-    letterSpacing: 0.3,
+    letterSpacing: -0.2,
   },
   ctaArrow: {
     fontSize: 18,
-    color: colors.white,
-    fontWeight: '300',
+    color: 'rgba(255,255,255,0.8)',
   },
   freeNote: {
-    ...typography.caption,
-    color: colors.muted,
-    textAlign: 'center',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.3)',
+    fontWeight: '500',
     letterSpacing: 0.3,
   },
 });

@@ -8,45 +8,36 @@ export default function RenderCounter({ style }) {
   const [remaining, setRemaining] = useState(FREE_RENDER_LIMIT);
 
   useEffect(() => {
-    loadCount();
+    getRemainingFreeRenders().then(setRemaining);
   }, []);
-
-  const loadCount = async () => {
-    const remaining = await getRemainingFreeRenders();
-    setRemaining(remaining);
-  };
 
   if (remaining <= 0) {
     return (
       <View style={[styles.container, styles.emptyContainer, style]}>
-        <View style={styles.dotEmpty} />
-        <Text style={styles.emptyText}>Free renders used · Subscribe to continue</Text>
+        <View style={styles.emptyDot} />
+        <Text style={styles.emptyText}>Free renders used · Subscribe to unlock</Text>
       </View>
     );
   }
 
   return (
     <View style={[styles.container, style]}>
-      <View style={styles.dotsRow}>
+      <View style={styles.dots}>
         {Array.from({ length: FREE_RENDER_LIMIT }).map((_, i) => (
-          <View
-            key={i}
-            style={[
-              styles.dot,
-              i < remaining ? styles.dotActive : styles.dotUsed,
-            ]}
-          >
-            {i < remaining && (
-              <LinearGradient
-                colors={[colors.roseGoldLight, colors.roseGold]}
-                style={styles.dotGradient}
-              />
-            )}
-          </View>
+          i < remaining ? (
+            <LinearGradient
+              key={i}
+              colors={[colors.purple, colors.pink]}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+              style={styles.dotActive}
+            />
+          ) : (
+            <View key={i} style={styles.dotUsed} />
+          )
         ))}
       </View>
       <Text style={styles.label}>
-        {remaining} free render{remaining !== 1 ? 's' : ''} remaining
+        {remaining} free render{remaining !== 1 ? 's' : ''} left
       </Text>
     </View>
   );
@@ -57,51 +48,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    borderRadius: radius.full,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.glass,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+    alignSelf: 'center',
   },
   emptyContainer: {
-    borderColor: 'rgba(183, 110, 121, 0.2)',
-    backgroundColor: 'rgba(183, 110, 121, 0.05)',
+    borderColor: 'rgba(139,92,246,0.25)',
+    backgroundColor: 'rgba(139,92,246,0.08)',
   },
-  dotsRow: {
-    flexDirection: 'row',
-    gap: 5,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
+  dots: { flexDirection: 'row', gap: 5 },
   dotActive: {
-    backgroundColor: colors.roseGold,
+    width: 8, height: 8, borderRadius: 4,
   },
   dotUsed: {
-    backgroundColor: colors.border,
+    width: 8, height: 8, borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.12)',
   },
-  dotGradient: {
-    width: '100%',
-    height: '100%',
-  },
-  dotEmpty: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(183, 110, 121, 0.5)',
+  emptyDot: {
+    width: 6, height: 6, borderRadius: 3,
+    backgroundColor: 'rgba(139,92,246,0.6)',
   },
   label: {
     fontSize: 12,
-    color: colors.creamMuted,
-    fontWeight: '500',
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.55)',
   },
   emptyText: {
     fontSize: 12,
-    color: colors.roseGold,
-    fontWeight: '500',
+    fontWeight: '600',
+    color: colors.purpleLight,
   },
 });

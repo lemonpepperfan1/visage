@@ -9,332 +9,215 @@ import {
   Animated,
   ActivityIndicator,
   Alert,
+  Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, typography, spacing, radius, shadows, glassmorphism } from '../constants/theme';
+import { colors, spacing, radius, shadows } from '../constants/theme';
 import { SUBSCRIPTION_TIERS, getOfferings, purchasePackage, restorePurchases } from '../services/revenuecat';
 import { useAuth } from '../hooks/useAuth';
+
+const { width } = Dimensions.get('window');
 
 export default function PaywallScreen({ navigation, route }) {
   const { onSubscribed } = route.params || {};
   const { user } = useAuth();
 
-  const [selectedTier, setSelectedTier] = useState('pro');
-  const [offerings, setOfferings] = useState(null);
+  const [selected, setSelected] = useState('pro');
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
+  const [offerings, setOfferings] = useState(null);
 
-  const headerOpacity = useRef(new Animated.Value(0)).current;
-  const headerTranslateY = useRef(new Animated.Value(-20)).current;
-  const contentOpacity = useRef(new Animated.Value(0)).current;
-  const ctaOpacity = useRef(new Animated.Value(0)).current;
-  const ctaTranslateY = useRef(new Animated.Value(30)).current;
-  const glowPulse = useRef(new Animated.Value(0.8)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const heroAnim = useRef(new Animated.Value(0)).current;
+  const cardsAnim = useRef(new Animated.Value(0)).current;
+  const ctaAnim = useRef(new Animated.Value(0)).current;
+  const orbAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    loadOfferings();
+    getOfferings().then(setOfferings);
 
-    Animated.parallel([
-      Animated.timing(headerOpacity, {
-        toValue: 1,
-        duration: 500,
-        useNativeDriver: true,
-      }),
-      Animated.spring(headerTranslateY, {
-        toValue: 0,
-        tension: 60,
-        friction: 8,
-        useNativeDriver: true,
-      }),
-    ]).start();
+    Animated.timing(orbAnim, { toValue: 1, duration: 1000, useNativeDriver: true }).start();
 
-    Animated.sequence([
-      Animated.delay(300),
-      Animated.timing(contentOpacity, {
-        toValue: 1,
-        duration: 500,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    Animated.sequence([
-      Animated.delay(500),
-      Animated.parallel([
-        Animated.timing(ctaOpacity, {
-          toValue: 1,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-        Animated.spring(ctaTranslateY, {
-          toValue: 0,
-          tension: 50,
-          friction: 8,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start();
-
-    Animated.loop(
+    const anims = [heroAnim, cardsAnim, ctaAnim];
+    anims.forEach((a, i) => {
       Animated.sequence([
-        Animated.timing(glowPulse, {
-          toValue: 1,
-          duration: 1500,
-          useNativeDriver: true,
-        }),
-        Animated.timing(glowPulse, {
-          toValue: 0.8,
-          duration: 1500,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
+        Animated.delay(200 + i * 150),
+        Animated.spring(a, { toValue: 1, tension: 55, friction: 10, useNativeDriver: true }),
+      ]).start();
+    });
   }, []);
-
-  const loadOfferings = async () => {
-    const result = await getOfferings();
-    setOfferings(result);
-  };
-
-  const handlePurchase = async () => {
-    if (isPurchasing) return;
-
-    // If not signed in, go to auth first
-    if (!user) {
-      navigation.navigate('Auth', {
-        onAuthenticated: async () => {
-          await doPurchase();
-        },
-      });
-      return;
-    }
-
-    await doPurchase();
-  };
 
   const doPurchase = async () => {
     setIsPurchasing(true);
     try {
-      let pkg = null;
-
-      if (offerings) {
-        pkg = offerings.availablePackages?.find((p) =>
-          selectedTier === 'pro'
-            ? p.product.identifier.includes('pro')
-            : p.product.identifier.includes('basic')
-        );
-      }
+      let pkg = offerings?.availablePackages?.find(p =>
+        selected === 'pro' ? p.product.identifier.includes('pro') : p.product.identifier.includes('basic')
+      );
 
       if (!pkg) {
-        // Simulate for development
-        Alert.alert(
-          'Setup Required',
-          'Configure RevenueCat and Apple IAP to enable purchases.',
-          [{ text: 'OK' }]
-        );
+        Alert.alert('Setup Required', 'Configure RevenueCat + Apple IAP to enable purchases.');
         setIsPurchasing(false);
         return;
       }
 
-      const customerInfo = await purchasePackage(pkg);
-      if (customerInfo) {
-        onSubscribed?.();
-        navigation.goBack();
-      }
-    } catch (error) {
-      Alert.alert('Purchase Failed', error.message || 'Please try again.', [{ text: 'OK' }]);
+      const info = await purchasePackage(pkg);
+      if (info) { onSubscribed?.(); navigation.goBack(); }
+    } catch (e) {
+      Alert.alert('Purchase Failed', e.message || 'Please try again.');
     } finally {
       setIsPurchasing(false);
     }
+  };
+
+  const handlePurchase = async () => {
+    if (!user) {
+      navigation.navigate('Auth', { onAuthenticated: doPurchase });
+      return;
+    }
+    await doPurchase();
   };
 
   const handleRestore = async () => {
     setIsRestoring(true);
     try {
       await restorePurchases();
-      Alert.alert('Restored', 'Your purchases have been restored.', [
-        {
-          text: 'Continue',
-          onPress: () => {
-            onSubscribed?.();
-            navigation.goBack();
-          },
-        },
-      ]);
-    } catch (error) {
-      Alert.alert('Restore Failed', 'No purchases found to restore.', [{ text: 'OK' }]);
+      Alert.alert('Restored!', 'Your purchases have been restored.', [{
+        text: 'Continue', onPress: () => { onSubscribed?.(); navigation.goBack(); }
+      }]);
+    } catch {
+      Alert.alert('No purchases found', 'Nothing to restore.');
     } finally {
       setIsRestoring(false);
     }
   };
 
-  const selectedTierData = SUBSCRIPTION_TIERS.find((t) => t.id === selectedTier);
+  const rise = (anim, y = 22) => ({
+    opacity: anim,
+    transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [y, 0] }) }],
+  });
+
+  const selectedData = SUBSCRIPTION_TIERS.find(t => t.id === selected);
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
-      <LinearGradient
-        colors={['#0F0F18', '#0A0A0A', '#0F0F14']}
-        locations={[0, 0.5, 1]}
-        style={StyleSheet.absoluteFillObject}
-      />
 
-      {/* Top glow */}
-      <Animated.View style={[styles.topGlow, { opacity: glowPulse }]} />
+      {/* Orbs */}
+      <Animated.View style={[styles.orb1, { opacity: orbAnim }]} />
+      <Animated.View style={[styles.orb2, { opacity: Animated.multiply(orbAnim, 0.7) }]} />
 
       <SafeAreaView style={styles.safeArea}>
-        {/* Header */}
-        <Animated.View
-          style={[
-            styles.header,
-            {
-              opacity: headerOpacity,
-              transform: [{ translateY: headerTranslateY }],
-            },
-          ]}
-        >
-          <TouchableOpacity
-            style={styles.closeButton}
-            onPress={() => navigation.goBack()}
-          >
+        {/* Close */}
+        <View style={styles.topBar}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}>
             <Text style={styles.closeIcon}>✕</Text>
           </TouchableOpacity>
-        </Animated.View>
+        </View>
 
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-        >
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
           {/* Hero */}
-          <Animated.View style={[styles.hero, { opacity: headerOpacity }]}>
-            <View style={styles.limitBadge}>
-              <Text style={styles.limitBadgeText}>FREE RENDERS USED</Text>
+          <Animated.View style={[styles.hero, rise(heroAnim, 28)]}>
+            <View style={styles.lockBadge}>
+              <Text style={styles.lockBadgeText}>🔒  FREE RENDERS USED</Text>
             </View>
-            <Text style={styles.heroTitle}>Unlock Full{'\n'}Access</Text>
-            <Text style={styles.heroSubtitle}>
-              Continue your transformation journey with unlimited AI visualizations
+            <Text style={styles.heroTitle}>Unlock{'\n'}
+              <Text style={styles.heroGrad}>everything.</Text>
+            </Text>
+            <Text style={styles.heroSub}>
+              Unlimited AI visualizations.{'\n'}All 6 procedures. No limits.
             </Text>
           </Animated.View>
 
           {/* Tier cards */}
-          <Animated.View style={[styles.tiers, { opacity: contentOpacity }]}>
-            {SUBSCRIPTION_TIERS.map((tier) => (
-              <TouchableOpacity
-                key={tier.id}
-                style={[
-                  styles.tierCard,
-                  selectedTier === tier.id && styles.tierCardSelected,
-                  tier.highlighted && styles.tierCardPro,
-                ]}
-                onPress={() => setSelectedTier(tier.id)}
-                activeOpacity={0.85}
-              >
-                {tier.highlighted && (
-                  <View style={styles.bestValueBadge}>
-                    <LinearGradient
-                      colors={[colors.roseGold, colors.roseGoldDark]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={styles.bestValueGradient}
-                    >
-                      <Text style={styles.bestValueText}>BEST VALUE</Text>
-                    </LinearGradient>
-                  </View>
-                )}
+          <Animated.View style={[styles.tiers, rise(cardsAnim, 24)]}>
+            {SUBSCRIPTION_TIERS.map(tier => {
+              const isSelected = selected === tier.id;
+              return (
+                <TouchableOpacity
+                  key={tier.id}
+                  style={[styles.tierCard, isSelected && styles.tierCardSelected]}
+                  onPress={() => setSelected(tier.id)}
+                  activeOpacity={0.85}
+                >
+                  {tier.highlighted && (
+                    <View style={styles.bestBadge}>
+                      <LinearGradient
+                        colors={[colors.lime, '#8FD400']}
+                        start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+                        style={styles.bestBadgeGrad}
+                      >
+                        <Text style={styles.bestBadgeText}>BEST VALUE</Text>
+                      </LinearGradient>
+                    </View>
+                  )}
 
-                <View style={styles.tierHeader}>
-                  <View>
-                    <Text style={styles.tierName}>{tier.name}</Text>
-                    <Text style={styles.tierRendersLabel}>{tier.renders}</Text>
+                  <View style={styles.tierTop}>
+                    <View>
+                      <Text style={styles.tierName}>{tier.name}</Text>
+                      <Text style={[styles.tierRendersLabel, isSelected && { color: colors.purpleLight }]}>
+                        {tier.renders}
+                      </Text>
+                    </View>
+                    <View style={styles.tierPricing}>
+                      <Text style={styles.tierPrice}>{tier.price}</Text>
+                      <Text style={styles.tierPeriod}>{tier.period}</Text>
+                    </View>
                   </View>
-                  <View style={styles.tierPriceContainer}>
-                    <Text style={styles.tierPrice}>{tier.price}</Text>
-                    <Text style={styles.tierPeriod}>{tier.period}</Text>
-                  </View>
-                </View>
 
-                <View style={styles.divider} />
+                  <View style={styles.tierDivider} />
 
-                <View style={styles.featuresList}>
-                  {tier.features.map((feature, idx) => (
-                    <View key={idx} style={styles.featureRow}>
-                      <View style={styles.checkContainer}>
+                  <View style={styles.featureList}>
+                    {tier.features.map((f, i) => (
+                      <View key={i} style={styles.featureRow}>
                         <LinearGradient
-                          colors={
-                            selectedTier === tier.id
-                              ? [colors.roseGoldLight, colors.roseGold]
-                              : [colors.surface3, colors.surface3]
-                          }
-                          style={styles.checkGradient}
+                          colors={isSelected ? colors.gradientPurplePink : ['rgba(255,255,255,0.15)', 'rgba(255,255,255,0.15)']}
+                          style={styles.checkCircle}
                         >
                           <Text style={styles.checkIcon}>✓</Text>
                         </LinearGradient>
+                        <Text style={styles.featureText}>{f}</Text>
                       </View>
-                      <Text style={styles.featureText}>{feature}</Text>
-                    </View>
-                  ))}
-                </View>
+                    ))}
+                  </View>
 
-                {/* Selection indicator */}
-                <View
-                  style={[
-                    styles.radioOuter,
-                    selectedTier === tier.id && styles.radioOuterSelected,
-                  ]}
-                >
-                  {selectedTier === tier.id && (
-                    <LinearGradient
-                      colors={[colors.roseGoldLight, colors.roseGold]}
-                      style={styles.radioInner}
-                    />
-                  )}
-                </View>
-              </TouchableOpacity>
-            ))}
+                  {/* Radio */}
+                  <View style={[styles.radio, isSelected && styles.radioSelected]}>
+                    {isSelected && (
+                      <LinearGradient colors={colors.gradientPurplePink} style={styles.radioDot} />
+                    )}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </Animated.View>
         </ScrollView>
 
         {/* CTA */}
-        <Animated.View
-          style={[
-            styles.ctaContainer,
-            {
-              opacity: ctaOpacity,
-              transform: [{ translateY: ctaTranslateY }],
-            },
-          ]}
-        >
+        <Animated.View style={[styles.cta, rise(ctaAnim, 28)]}>
           <TouchableOpacity
-            style={styles.ctaButton}
+            style={styles.ctaBtn}
             onPress={handlePurchase}
             disabled={isPurchasing}
-            activeOpacity={0.85}
+            activeOpacity={0.88}
           >
             <LinearGradient
-              colors={[colors.roseGoldLight, colors.roseGold, colors.roseGoldDark]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.ctaGradient}
+              colors={colors.gradientPurplePink}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+              style={styles.ctaBtnGrad}
             >
-              {isPurchasing ? (
-                <ActivityIndicator color={colors.white} size="small" />
-              ) : (
-                <Text style={styles.ctaText}>
-                  Subscribe to {selectedTierData?.name} · {selectedTierData?.price}/mo
-                </Text>
-              )}
+              {isPurchasing
+                ? <ActivityIndicator color={colors.white} size="small" />
+                : <Text style={styles.ctaBtnText}>Subscribe to {selectedData?.name} · {selectedData?.price}/mo</Text>
+              }
             </LinearGradient>
           </TouchableOpacity>
 
-          <View style={styles.footer}>
+          <View style={styles.ctaFooter}>
             <TouchableOpacity onPress={handleRestore} disabled={isRestoring}>
-              <Text style={styles.restoreText}>
-                {isRestoring ? 'Restoring...' : 'Restore Purchases'}
-              </Text>
+              <Text style={styles.restoreText}>{isRestoring ? 'Restoring...' : 'Restore Purchases'}</Text>
             </TouchableOpacity>
-            <Text style={styles.legalText}>
-              Billed monthly. Cancel anytime. By subscribing you agree to our Terms of Service.
-            </Text>
+            <Text style={styles.legalText}>Cancel anytime. Billed monthly.</Text>
           </View>
         </Animated.View>
       </SafeAreaView>
@@ -343,239 +226,121 @@ export default function PaywallScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  topGlow: {
+  container: { flex: 1, backgroundColor: colors.bg },
+  orb1: {
     position: 'absolute',
-    top: -50,
-    left: '50%',
-    marginLeft: -150,
-    width: 300,
-    height: 300,
-    borderRadius: 150,
-    backgroundColor: 'rgba(183, 110, 121, 0.12)',
+    width: 320,
+    height: 320,
+    borderRadius: 160,
+    backgroundColor: 'rgba(139,92,246,0.15)',
+    top: -80,
+    left: -60,
   },
-  safeArea: {
-    flex: 1,
+  orb2: {
+    position: 'absolute',
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: 'rgba(236,72,153,0.1)',
+    top: 120,
+    right: -40,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
+  safeArea: { flex: 1 },
+  topBar: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, alignItems: 'flex-end' },
+  closeBtn: {
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.glassBorder,
+    alignItems: 'center', justifyContent: 'center',
   },
-  closeButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface2,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  closeIcon: {
-    fontSize: 14,
-    color: colors.muted,
-  },
-  scrollContent: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  hero: {
-    alignItems: 'center',
-    marginBottom: spacing.xxl,
-    paddingTop: spacing.md,
-  },
-  limitBadge: {
-    backgroundColor: 'rgba(183, 110, 121, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(183, 110, 121, 0.3)',
+  closeIcon: { fontSize: 14, color: colors.textMuted },
+
+  scroll: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+
+  // Hero
+  hero: { alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.md },
+  lockBadge: {
+    paddingHorizontal: spacing.md, paddingVertical: 6,
     borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-    marginBottom: spacing.lg,
+    backgroundColor: 'rgba(186,255,57,0.1)',
+    borderWidth: 1, borderColor: 'rgba(186,255,57,0.25)',
   },
-  limitBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.roseGold,
-    letterSpacing: 2,
-  },
+  lockBadgeText: { fontSize: 11, fontWeight: '700', color: colors.lime, letterSpacing: 1 },
   heroTitle: {
-    fontSize: 40,
-    fontWeight: '700',
-    color: colors.cream,
+    fontSize: 44,
+    fontWeight: '800',
+    color: colors.white,
+    letterSpacing: -1.5,
     textAlign: 'center',
-    letterSpacing: -1.2,
-    marginBottom: spacing.md,
-    lineHeight: 46,
+    lineHeight: 50,
   },
-  heroSubtitle: {
-    ...typography.body,
+  heroGrad: { color: colors.purpleLight },
+  heroSub: {
+    fontSize: 15,
+    color: colors.textMuted,
     textAlign: 'center',
-    color: colors.muted,
-    paddingHorizontal: spacing.md,
+    lineHeight: 24,
   },
-  tiers: {
-    gap: spacing.md,
-  },
+
+  // Tiers
+  tiers: { gap: spacing.md, marginBottom: spacing.md },
   tierCard: {
-    borderRadius: radius.xl,
+    borderRadius: radius.xxl,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: colors.glassBorder,
+    backgroundColor: colors.glass,
     padding: spacing.lg,
     position: 'relative',
     overflow: 'hidden',
   },
   tierCardSelected: {
-    borderColor: colors.roseGold,
-    backgroundColor: 'rgba(183, 110, 121, 0.05)',
+    borderColor: 'rgba(139,92,246,0.5)',
+    backgroundColor: 'rgba(139,92,246,0.06)',
   },
-  tierCardPro: {
-    borderColor: colors.border,
-  },
-  bestValueBadge: {
-    position: 'absolute',
-    top: 0,
-    right: spacing.lg,
+  bestBadge: {
+    position: 'absolute', top: 0, right: spacing.lg,
     overflow: 'hidden',
     borderBottomLeftRadius: radius.sm,
     borderBottomRightRadius: radius.sm,
   },
-  bestValueGradient: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-  },
-  bestValueText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: colors.white,
-    letterSpacing: 1.5,
-  },
-  tierHeader: {
+  bestBadgeGrad: { paddingHorizontal: spacing.md, paddingVertical: 5 },
+  bestBadgeText: { fontSize: 9, fontWeight: '800', color: '#000', letterSpacing: 1.5 },
+  tierTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: spacing.md,
   },
-  tierName: {
-    ...typography.h4,
-    marginBottom: 2,
+  tierName: { fontSize: 20, fontWeight: '800', color: colors.white, letterSpacing: -0.5 },
+  tierRendersLabel: { fontSize: 12, fontWeight: '600', color: colors.textMuted, marginTop: 2 },
+  tierPricing: { alignItems: 'flex-end' },
+  tierPrice: { fontSize: 30, fontWeight: '800', color: colors.white, letterSpacing: -1 },
+  tierPeriod: { fontSize: 12, color: colors.textFaint },
+  tierDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginBottom: spacing.md },
+  featureList: { gap: spacing.sm, marginBottom: spacing.md },
+  featureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  checkCircle: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  checkIcon: { fontSize: 11, fontWeight: '800', color: colors.white },
+  featureText: { fontSize: 14, color: 'rgba(255,255,255,0.6)', flex: 1 },
+  radio: {
+    position: 'absolute', bottom: spacing.lg, right: spacing.lg,
+    width: 22, height: 22, borderRadius: 11,
+    borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center', justifyContent: 'center',
   },
-  tierRendersLabel: {
-    ...typography.caption,
-    color: colors.roseGold,
-    fontWeight: '600',
-  },
-  tierPriceContainer: {
-    alignItems: 'flex-end',
-  },
-  tierPrice: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: colors.cream,
-    letterSpacing: -0.5,
-  },
-  tierPeriod: {
-    ...typography.caption,
-    color: colors.muted,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginBottom: spacing.md,
-  },
-  featuresList: {
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  featureRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  checkContainer: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  checkGradient: {
-    width: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkIcon: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.white,
-  },
-  featureText: {
-    ...typography.bodySmall,
-    color: colors.creamMuted,
-    flex: 1,
-  },
-  radioOuter: {
-    position: 'absolute',
-    bottom: spacing.lg,
-    right: spacing.lg,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioOuterSelected: {
-    borderColor: colors.roseGold,
-  },
-  radioInner: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-  ctaContainer: {
+  radioSelected: { borderColor: colors.purple },
+  radioDot: { width: 12, height: 12, borderRadius: 6 },
+
+  // CTA
+  cta: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.lg,
+    paddingBottom: spacing.xl,
     paddingTop: spacing.sm,
+    gap: spacing.md,
   },
-  ctaButton: {
-    borderRadius: radius.full,
-    overflow: 'hidden',
-    marginBottom: spacing.md,
-    ...shadows.glow,
-  },
-  ctaGradient: {
-    paddingVertical: spacing.lg + 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.white,
-    letterSpacing: 0.2,
-  },
-  footer: {
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  restoreText: {
-    ...typography.bodySmall,
-    color: colors.muted,
-    textDecorationLine: 'underline',
-  },
-  legalText: {
-    ...typography.caption,
-    color: colors.muted,
-    textAlign: 'center',
-    lineHeight: 16,
-  },
+  ctaBtn: { borderRadius: radius.full, overflow: 'hidden', ...shadows.purpleGlow },
+  ctaBtnGrad: { paddingVertical: spacing.lg, alignItems: 'center' },
+  ctaBtnText: { fontSize: 15, fontWeight: '800', color: colors.white, letterSpacing: -0.2 },
+  ctaFooter: { alignItems: 'center', gap: spacing.sm },
+  restoreText: { fontSize: 13, color: colors.textMuted, textDecorationLine: 'underline' },
+  legalText: { fontSize: 11, color: colors.textFaint, textAlign: 'center' },
 });

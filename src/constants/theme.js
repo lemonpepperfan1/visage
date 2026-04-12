@@ -1,89 +1,44 @@
 export const colors = {
-  background: '#0A0A0A',
-  surface: '#0F0F14',
-  surface2: '#1A1A24',
-  surface3: '#242433',
-  roseGold: '#B76E79',
-  roseGoldLight: '#D4939E',
-  roseGoldDark: '#8A4D58',
-  roseGoldGlow: 'rgba(183, 110, 121, 0.3)',
-  cream: '#F5F0EB',
-  creamMuted: '#C8BFB8',
-  muted: '#6B6B7B',
-  mutedLight: '#9B9BAB',
-  border: '#2A2A3A',
-  borderLight: '#3A3A4A',
-  error: '#E05C6B',
-  success: '#4ECDC4',
-  white: '#FFFFFF',
-  black: '#000000',
-  overlay: 'rgba(0,0,0,0.7)',
-  overlayDark: 'rgba(0,0,0,0.85)',
-};
+  // Base
+  bg: '#000000',
+  surface: '#0D0D0D',
+  surface2: '#111827',
+  surface3: '#1A1A2E',
 
-export const typography = {
-  // Headings
-  hero: {
-    fontSize: 48,
-    fontWeight: '700',
-    letterSpacing: -1.5,
-    color: colors.cream,
-  },
-  h1: {
-    fontSize: 36,
-    fontWeight: '700',
-    letterSpacing: -1,
-    color: colors.cream,
-  },
-  h2: {
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-    color: colors.cream,
-  },
-  h3: {
-    fontSize: 22,
-    fontWeight: '600',
-    letterSpacing: -0.3,
-    color: colors.cream,
-  },
-  h4: {
-    fontSize: 18,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-    color: colors.cream,
-  },
-  // Body
-  body: {
-    fontSize: 16,
-    fontWeight: '400',
-    color: colors.creamMuted,
-    lineHeight: 24,
-  },
-  bodySmall: {
-    fontSize: 14,
-    fontWeight: '400',
-    color: colors.creamMuted,
-    lineHeight: 20,
-  },
-  caption: {
-    fontSize: 12,
-    fontWeight: '400',
-    color: colors.muted,
-    letterSpacing: 0.2,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    color: colors.muted,
-  },
-  button: {
-    fontSize: 16,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
+  // Primary
+  purple: '#8B5CF6',
+  purpleLight: '#A78BFA',
+  purpleDark: '#7C3AED',
+  purpleGlow: 'rgba(139, 92, 246, 0.3)',
+  purpleGlowStrong: 'rgba(139, 92, 246, 0.5)',
+
+  // Accent
+  pink: '#EC4899',
+  pinkLight: '#F472B6',
+  lime: '#BAFF39',
+  limeGlow: 'rgba(186, 255, 57, 0.25)',
+
+  // Gradients (as arrays for LinearGradient)
+  gradientPurplePink: ['#8B5CF6', '#EC4899'],
+  gradientPurplePinkLight: ['#A78BFA', '#F472B6'],
+  gradientPurplePinkDark: ['#7C3AED', '#BE185D'],
+  gradientBlack: ['#000000', '#0D0D0D'],
+
+  // Text
+  white: '#FFFFFF',
+  textMuted: 'rgba(255,255,255,0.5)',
+  textFaint: 'rgba(255,255,255,0.25)',
+
+  // Glass
+  glass: 'rgba(255,255,255,0.05)',
+  glassBorder: 'rgba(255,255,255,0.10)',
+  glassBorderStrong: 'rgba(255,255,255,0.15)',
+
+  // Util
+  black: '#000000',
+  error: '#EF4444',
+  success: '#22C55E',
+  border: 'rgba(255,255,255,0.08)',
 };
 
 export const spacing = {
@@ -100,36 +55,112 @@ export const radius = {
   sm: 8,
   md: 12,
   lg: 16,
-  xl: 24,
+  xl: 20,
+  xxl: 28,
   full: 9999,
 };
 
-export const shadows = {
-  glow: {
-    shadowColor: colors.roseGold,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    elevation: 10,
+export const typography = {
+  hero: {
+    fontSize: 52,
+    fontWeight: '800',
+    letterSpacing: -2,
+    color: '#FFFFFF',
+    lineHeight: 56,
   },
-  soft: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 6,
+  h1: {
+    fontSize: 40,
+    fontWeight: '800',
+    letterSpacing: -1.5,
+    color: '#FFFFFF',
+    lineHeight: 44,
   },
-  heavy: {
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 24,
-    elevation: 12,
+  h2: {
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -1,
+    color: '#FFFFFF',
+    lineHeight: 34,
+  },
+  h3: {
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+    color: '#FFFFFF',
+  },
+  h4: {
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    color: '#FFFFFF',
+  },
+  body: {
+    fontSize: 16,
+    fontWeight: '400',
+    color: 'rgba(255,255,255,0.6)',
+    lineHeight: 24,
+  },
+  bodySmall: {
+    fontSize: 14,
+    fontWeight: '400',
+    color: 'rgba(255,255,255,0.5)',
+    lineHeight: 20,
+  },
+  caption: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: 'rgba(255,255,255,0.4)',
+    letterSpacing: 0.2,
+  },
+  label: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: 'rgba(255,255,255,0.4)',
+  },
+  button: {
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+    color: '#FFFFFF',
   },
 };
 
-export const glassmorphism = {
-  backgroundColor: 'rgba(255, 255, 255, 0.04)',
+export const shadows = {
+  purpleGlow: {
+    shadowColor: '#8B5CF6',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.6,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  pinkGlow: {
+    shadowColor: '#EC4899',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  limeGlow: {
+    shadowColor: '#BAFF39',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  soft: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+};
+
+export const glass = {
+  backgroundColor: 'rgba(255,255,255,0.05)',
   borderWidth: 1,
-  borderColor: 'rgba(255, 255, 255, 0.08)',
+  borderColor: 'rgba(255,255,255,0.10)',
+  borderRadius: 20,
 };

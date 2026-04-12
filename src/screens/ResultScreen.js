@@ -13,7 +13,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as MediaLibrary from 'expo-media-library';
-import { colors, typography, spacing, radius, shadows, glassmorphism } from '../constants/theme';
+import { colors, spacing, radius, shadows } from '../constants/theme';
 import BeforeAfterSlider from '../components/BeforeAfterSlider';
 import { useAuth } from '../hooks/useAuth';
 import { saveResult } from '../services/supabase';
@@ -26,255 +26,179 @@ export default function ResultScreen({ navigation, route }) {
   const { user } = useAuth();
 
   const [isSaved, setIsSaved] = useState(false);
-  const [remainingRenders, setRemainingRenders] = useState(null);
+  const [remaining, setRemaining] = useState(null);
 
-  const revealOpacity = useRef(new Animated.Value(0)).current;
-  const revealScale = useRef(new Animated.Value(1.05)).current;
-  const labelOpacity = useRef(new Animated.Value(0)).current;
-  const actionsOpacity = useRef(new Animated.Value(0)).current;
-  const actionsTranslateY = useRef(new Animated.Value(30)).current;
-  const glowOpacity = useRef(new Animated.Value(0)).current;
-  const tagOpacity = useRef(new Animated.Value(0)).current;
+  const revealAnim = useRef(new Animated.Value(0)).current;
+  const labelsAnim = useRef(new Animated.Value(0)).current;
+  const actionsAnim = useRef(new Animated.Value(0)).current;
+  const glowAnim = useRef(new Animated.Value(0)).current;
+  const tagAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    loadRemainingRenders();
+    getRemainingFreeRenders().then(setRemaining);
 
-    // Dramatic reveal sequence
     Animated.sequence([
-      Animated.delay(150),
-      Animated.parallel([
-        Animated.timing(revealOpacity, {
-          toValue: 1,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.spring(revealScale, {
-          toValue: 1,
-          tension: 60,
-          friction: 9,
-          useNativeDriver: true,
-        }),
-        Animated.timing(glowOpacity, {
-          toValue: 1,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-      ]),
+      Animated.delay(100),
+      Animated.spring(revealAnim, { toValue: 1, tension: 55, friction: 9, useNativeDriver: true }),
+    ]).start();
+
+    Animated.sequence([
+      Animated.delay(400),
+      Animated.timing(glowAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
     ]).start();
 
     Animated.sequence([
       Animated.delay(500),
-      Animated.timing(labelOpacity, {
-        toValue: 1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
+      Animated.timing(labelsAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
     ]).start();
 
     Animated.sequence([
       Animated.delay(700),
-      Animated.parallel([
-        Animated.timing(actionsOpacity, {
-          toValue: 1,
-          duration: 500,
-          useNativeDriver: true,
-        }),
-        Animated.spring(actionsTranslateY, {
-          toValue: 0,
-          tension: 50,
-          friction: 8,
-          useNativeDriver: true,
-        }),
-      ]),
+      Animated.spring(actionsAnim, { toValue: 1, tension: 55, friction: 9, useNativeDriver: true }),
     ]).start();
 
     Animated.sequence([
       Animated.delay(900),
-      Animated.timing(tagOpacity, {
-        toValue: 1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
+      Animated.timing(tagAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
     ]).start();
   }, []);
-
-  const loadRemainingRenders = async () => {
-    const remaining = await getRemainingFreeRenders();
-    setRemainingRenders(remaining);
-  };
 
   const handleSave = async () => {
     const { status } = await MediaLibrary.requestPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert(
-        'Permission Required',
-        'Please allow access to save photos to your camera roll.',
-        [{ text: 'OK' }]
-      );
+      Alert.alert('Permission needed', 'Allow photo access to save results.');
       return;
     }
-
     try {
       await MediaLibrary.saveToLibraryAsync(resultImageUri);
-
-      // Save to Supabase if authenticated
-      if (user) {
-        await saveResult(user.id, procedure.id, originalImageUri, resultImageUri).catch(() => {});
-      }
-
+      if (user) saveResult(user.id, procedure.id, originalImageUri, resultImageUri).catch(() => {});
       setIsSaved(true);
-      Alert.alert('Saved!', 'Your result has been saved to your camera roll.', [{ text: 'OK' }]);
-    } catch (error) {
-      Alert.alert('Error', 'Failed to save the image. Please try again.', [{ text: 'OK' }]);
+    } catch {
+      Alert.alert('Error', 'Could not save. Please try again.');
     }
   };
 
+  const handleShare = async () => {
+    try {
+      await Share.share({ message: `My ${procedure.name} visualization from Visage AI`, url: resultImageUri });
+    } catch {}
+  };
+
   const handleTryAnother = () => {
-    if (remainingRenders === 0 && !user) {
-      navigation.navigate('Paywall', {
-        onSubscribed: () => {
-          navigation.navigate('Procedure');
-        },
-      });
+    if (remaining === 0 && !user) {
+      navigation.navigate('Paywall', { onSubscribed: () => navigation.navigate('Procedure') });
     } else {
       navigation.navigate('Procedure');
     }
   };
 
-  const handleShareResult = async () => {
-    try {
-      await Share.share({
-        message: `Check out my ${procedure.name} visualization with Visage AI!`,
-        url: resultImageUri,
-      });
-    } catch (error) {
-      // User dismissed
-    }
-  };
+  const rise = (anim, y = 20) => ({
+    opacity: anim,
+    transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [y, 0] }) }],
+  });
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
-      <LinearGradient
-        colors={['#0A0A0A', '#0F0F14', '#0A0A0A']}
-        style={StyleSheet.absoluteFillObject}
-      />
 
       <SafeAreaView style={styles.safeArea}>
         {/* Header */}
-        <Animated.View style={[styles.header, { opacity: labelOpacity }]}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.navigate('Home')}
-          >
-            <Text style={styles.backIcon}>✕</Text>
+        <Animated.View style={[styles.header, rise(labelsAnim, 10)]}>
+          <TouchableOpacity onPress={() => navigation.navigate('Home')} style={styles.closeBtn}>
+            <Text style={styles.closeIcon}>✕</Text>
           </TouchableOpacity>
 
-          <Animated.View style={[styles.revealTag, { opacity: tagOpacity }]}>
+          <Animated.View style={[styles.resultTag, { opacity: tagAnim }]}>
             <LinearGradient
-              colors={[colors.roseGoldDark, colors.roseGold]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.revealTagGradient}
+              colors={colors.gradientPurplePink}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+              style={styles.resultTagGrad}
             >
-              <Text style={styles.revealTagText}>✦ YOUR RESULT</Text>
+              <Text style={styles.resultTagText}>✦  RESULT  ✦</Text>
             </LinearGradient>
           </Animated.View>
 
-          <TouchableOpacity style={styles.shareButton} onPress={handleShareResult}>
+          <TouchableOpacity onPress={handleShare} style={styles.shareBtn}>
             <Text style={styles.shareIcon}>↑</Text>
           </TouchableOpacity>
         </Animated.View>
 
         {/* Procedure name */}
-        <Animated.View style={[styles.procedureLabel, { opacity: labelOpacity }]}>
+        <Animated.View style={[styles.procedureRow, rise(labelsAnim, 14)]}>
+          <Text style={styles.procedureEmoji}>{procedure.icon}</Text>
           <Text style={styles.procedureName}>{procedure.name}</Text>
-          <Text style={styles.procedureDesc}>{procedure.description}</Text>
         </Animated.View>
 
-        {/* Before/After Slider */}
+        {/* BEFORE / AFTER labels */}
+        <Animated.View style={[styles.sliderLabels, { opacity: labelsAnim }]}>
+          <View style={styles.labelBefore}>
+            <Text style={styles.labelText}>BEFORE</Text>
+          </View>
+          <View style={styles.labelAfter}>
+            <LinearGradient
+              colors={colors.gradientPurplePink}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+              style={styles.labelAfterGrad}
+            >
+              <Text style={styles.labelTextAfter}>AFTER</Text>
+            </LinearGradient>
+          </View>
+        </Animated.View>
+
+        {/* Slider */}
         <Animated.View
           style={[
-            styles.sliderContainer,
+            styles.sliderWrap,
             {
-              opacity: revealOpacity,
-              transform: [{ scale: revealScale }],
+              opacity: revealAnim,
+              transform: [{ scale: revealAnim.interpolate({ inputRange: [0, 1], outputRange: [1.03, 1] }) }],
             },
           ]}
         >
-          <Animated.View
-            style={[
-              styles.sliderGlow,
-              { opacity: glowOpacity },
-            ]}
-          />
-          <BeforeAfterSlider
-            beforeUri={originalImageUri}
-            afterUri={resultImageUri}
-          />
+          {/* Glow behind slider */}
+          <Animated.View style={[styles.sliderGlow, { opacity: glowAnim }]} />
+          <BeforeAfterSlider beforeUri={originalImageUri} afterUri={resultImageUri} />
         </Animated.View>
 
-        {/* Labels */}
-        <Animated.View style={[styles.beforeAfterLabels, { opacity: labelOpacity }]}>
-          <View style={styles.labelPill}>
-            <Text style={styles.labelText}>BEFORE</Text>
-          </View>
-          <View style={[styles.labelPill, styles.afterPill]}>
-            <Text style={[styles.labelText, styles.afterLabel]}>AFTER</Text>
-          </View>
-        </Animated.View>
+        {/* Drag hint */}
+        <Animated.Text style={[styles.dragHint, { opacity: labelsAnim }]}>
+          ← drag to compare →
+        </Animated.Text>
 
         {/* Actions */}
         <Animated.View
           style={[
             styles.actions,
-            {
-              opacity: actionsOpacity,
-              transform: [{ translateY: actionsTranslateY }],
-            },
+            rise(actionsAnim, 28),
           ]}
         >
-          {/* Remaining renders info */}
-          {remainingRenders !== null && !user && (
-            <View style={styles.renderInfo}>
-              <Text style={styles.renderInfoText}>
-                {remainingRenders === 0
-                  ? 'Subscribe to continue transforming'
-                  : `${remainingRenders} free render${remainingRenders !== 1 ? 's' : ''} remaining`}
-              </Text>
-            </View>
+          {remaining === 0 && !user && (
+            <Text style={styles.limitNote}>Subscribe to continue transforming</Text>
           )}
 
           <View style={styles.actionRow}>
             <TouchableOpacity
-              style={[styles.saveButton, isSaved && styles.savedButton]}
+              style={[styles.saveBtn, isSaved && styles.saveBtnDone]}
               onPress={handleSave}
               disabled={isSaved}
               activeOpacity={0.85}
             >
               <LinearGradient
-                colors={
-                  isSaved
-                    ? [colors.surface2, colors.surface2]
-                    : [colors.roseGoldLight, colors.roseGold, colors.roseGoldDark]
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.saveButtonGradient}
+                colors={isSaved ? ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.08)'] : colors.gradientPurplePink}
+                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                style={styles.saveBtnGrad}
               >
-                <Text style={styles.saveButtonText}>
-                  {isSaved ? '✓ Saved' : 'Save to Roll'}
-                </Text>
+                <Text style={styles.saveBtnText}>{isSaved ? '✓ Saved' : 'Save'}</Text>
               </LinearGradient>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.tryAnotherButton}
+              style={styles.tryBtn}
               onPress={handleTryAnother}
               activeOpacity={0.85}
             >
-              <Text style={styles.tryAnotherText}>Try Another</Text>
-              <Text style={styles.tryAnotherArrow}>→</Text>
+              <Text style={styles.tryBtnText}>Try Another</Text>
+              <Text style={styles.tryArrow}>→</Text>
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -284,13 +208,10 @@ export default function ResultScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  safeArea: {
-    flex: 1,
-  },
+  container: { flex: 1, backgroundColor: colors.bg },
+  safeArea: { flex: 1 },
+
+  // Header
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -298,158 +219,123 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  backButton: {
-    width: 40,
-    height: 40,
+  closeBtn: {
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: colors.glass,
+    borderWidth: 1, borderColor: colors.glassBorder,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  closeIcon: { fontSize: 14, color: colors.textMuted },
+  resultTag: { borderRadius: radius.full, overflow: 'hidden' },
+  resultTagGrad: { paddingHorizontal: spacing.lg, paddingVertical: 6 },
+  resultTagText: { fontSize: 10, fontWeight: '800', color: colors.white, letterSpacing: 2.5 },
+  shareBtn: {
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: colors.glass,
+    borderWidth: 1, borderColor: colors.glassBorder,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  shareIcon: { fontSize: 16, color: colors.white },
+
+  // Procedure row
+  procedureRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
   },
-  backIcon: {
-    fontSize: 18,
-    color: colors.muted,
+  procedureEmoji: { fontSize: 18 },
+  procedureName: { fontSize: 18, fontWeight: '700', color: colors.white, letterSpacing: -0.3 },
+
+  // Labels
+  sliderLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xl,
+    marginBottom: spacing.sm,
   },
-  revealTag: {
-    borderRadius: radius.full,
-    overflow: 'hidden',
-  },
-  revealTagGradient: {
+  labelBefore: {
     paddingHorizontal: spacing.md,
     paddingVertical: 5,
-  },
-  revealTagText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.white,
-    letterSpacing: 2,
-  },
-  shareButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface2,
-    borderRadius: 20,
+    borderRadius: radius.full,
+    backgroundColor: colors.glass,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.glassBorder,
   },
-  shareIcon: {
-    fontSize: 16,
-    color: colors.cream,
-    fontWeight: '300',
+  labelText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: 'rgba(255,255,255,0.45)',
+    letterSpacing: 2.5,
   },
-  procedureLabel: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.md,
-  },
-  procedureName: {
-    ...typography.h3,
-    marginBottom: 2,
-  },
-  procedureDesc: {
-    ...typography.caption,
-    color: colors.muted,
-  },
-  sliderContainer: {
+  labelAfter: { borderRadius: radius.full, overflow: 'hidden' },
+  labelAfterGrad: { paddingHorizontal: spacing.md, paddingVertical: 5 },
+  labelTextAfter: { fontSize: 10, fontWeight: '800', color: colors.white, letterSpacing: 2.5 },
+
+  // Slider
+  sliderWrap: {
     flex: 1,
     marginHorizontal: spacing.lg,
-    borderRadius: radius.xl,
+    borderRadius: radius.xxl,
     overflow: 'hidden',
     position: 'relative',
   },
   sliderGlow: {
     position: 'absolute',
-    inset: -10,
-    borderRadius: radius.xl + 10,
-    shadowColor: colors.roseGold,
+    top: -20,
+    left: -20,
+    right: -20,
+    bottom: -20,
+    borderRadius: radius.xxl + 20,
+    shadowColor: colors.purple,
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
+    shadowOpacity: 0.35,
+    shadowRadius: 24,
     zIndex: -1,
   },
-  beforeAfterLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
+
+  // Drag hint
+  dragHint: {
+    textAlign: 'center',
+    fontSize: 11,
+    color: colors.textFaint,
+    fontWeight: '500',
+    letterSpacing: 0.5,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
   },
-  labelPill: {
-    backgroundColor: colors.surface2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  afterPill: {
-    backgroundColor: 'rgba(183, 110, 121, 0.15)',
-    borderColor: 'rgba(183, 110, 121, 0.35)',
-  },
-  labelText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 2,
-    color: colors.muted,
-  },
-  afterLabel: {
-    color: colors.roseGold,
-  },
+
+  // Actions
   actions: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xl,
     paddingTop: spacing.sm,
+    gap: spacing.sm,
   },
-  renderInfo: {
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  renderInfoText: {
-    ...typography.caption,
-    color: colors.muted,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  saveButton: {
+  limitNote: { fontSize: 12, color: 'rgba(255,255,255,0.35)', textAlign: 'center' },
+  actionRow: { flexDirection: 'row', gap: spacing.md },
+  saveBtn: {
     flex: 1,
     borderRadius: radius.full,
     overflow: 'hidden',
-    ...shadows.glow,
+    ...shadows.purpleGlow,
   },
-  savedButton: {
-    opacity: 0.7,
-  },
-  saveButtonGradient: {
-    paddingVertical: spacing.md + 2,
-    alignItems: 'center',
-  },
-  saveButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.white,
-    letterSpacing: 0.3,
-  },
-  tryAnotherButton: {
+  saveBtnDone: { opacity: 0.55 },
+  saveBtnGrad: { paddingVertical: spacing.md + 2, alignItems: 'center' },
+  saveBtnText: { fontSize: 15, fontWeight: '800', color: colors.white },
+  tryBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.md + 2,
-    borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: radius.full,
-    ...glassmorphism,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+    backgroundColor: colors.glass,
   },
-  tryAnotherText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.creamMuted,
-  },
-  tryAnotherArrow: {
-    fontSize: 15,
-    color: colors.creamMuted,
-  },
+  tryBtnText: { fontSize: 15, fontWeight: '700', color: 'rgba(255,255,255,0.65)' },
+  tryArrow: { fontSize: 15, color: 'rgba(255,255,255,0.4)' },
 });
